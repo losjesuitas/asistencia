@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asistencia</title>
 <style>
@@ -18,13 +19,13 @@
 </head>
 <body>
   <h1>Registro de asistencia</h1>
-  <label>Tu nombre<select id="nombre"><option value="">Cargando…</option></select></label>
+  <label>Tu nombre<select id="nombre"><option value="">Cargando&#8230;</option></select></label>
   <label>PIN<input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
   <div id="paso2" hidden><label><span id="etiqueta"></span><input id="texto" maxlength="150"></label></div>
   <button id="btn">Continuar</button>
   <p id="msg" role="status"></p>
 <script>
-  // PEGAR ACÁ la URL de tu Apps Script (termina en /exec)
+  // PEGAR AC\u00c1 la URL de tu Apps Script (termina en /exec)
   const API = 'https://script.google.com/macros/s/AKfycbyad_tAXJOZ83mgdI5voeibnuaLqNrVYSlWZoG2VLBrWz_BN1NbmSVjB2mfDFG8a3uMXQ/exec';
   const $ = id => document.getElementById(id);
   let accion = null;
@@ -37,7 +38,7 @@
   }
   const ubicacion = () => new Promise((ok, mal) => navigator.geolocation.getCurrentPosition(
     p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, precision: p.coords.accuracy }),
-    () => mal(new Error('Activá el GPS y permití el acceso a la ubicación.')),
+    () => mal(new Error('Activ\u00e1 el GPS y permit\u00ed el acceso a la ubicaci\u00f3n.')),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
 
   function reiniciar() {
@@ -47,13 +48,13 @@
   $('nombre').onchange = $('pin').oninput = () => { reiniciar(); $('msg').textContent = ''; };
 
   api({ op: 'nombres' }).then(lista =>
-    $('nombre').replaceChildren(new Option('Elegí tu nombre', ''), ...lista.map(n => new Option(n, n))))
-    .catch(() => $('msg').textContent = 'No se pudo cargar la lista. Revisá la conexión y recargá.');
+    $('nombre').replaceChildren(new Option('Eleg\u00ed tu nombre', ''), ...lista.map(n => new Option(n, n))))
+    .catch(() => $('msg').textContent = 'No se pudo cargar la lista. Revis\u00e1 la conexi\u00f3n y recarg\u00e1.');
 
   $('btn').onclick = async () => {
     const datos = { nombre: $('nombre').value, pin: $('pin').value };
-    if (!datos.nombre || datos.pin.length !== 4) { $('msg').textContent = 'Elegí tu nombre y escribí tu PIN.'; return; }
-    $('btn').disabled = true; $('msg').textContent = 'Un momento…';
+    if (!datos.nombre || datos.pin.length !== 4) { $('msg').textContent = 'Eleg\u00ed tu nombre y escrib\u00ed tu PIN.'; return; }
+    $('btn').disabled = true; $('msg').textContent = 'Un momento\u2026';
     try {
       if (!accion) {
         const r = await api({ op: 'consultar', ...datos });
@@ -62,9 +63,9 @@
         $('btn').className = accion; $('btn').textContent = 'Registrar ' + accion.toLowerCase();
         $('msg').textContent = r.desde ? 'Entraste a las ' + r.desde : '';
       } else {
-        $('msg').textContent = 'Verificando ubicación…';
+        $('msg').textContent = 'Verificando ubicaci\u00f3n\u2026';
         const m = await api({ op: 'registrar', accion, texto: $('texto').value, ...datos, ...await ubicacion() });
-        reiniciar(); $('pin').value = ''; $('msg').textContent = '? ' + m;
+        reiniciar(); $('pin').value = ''; $('msg').textContent = '\u2705 ' + m;
       }
     } catch (e) { reiniciar(); $('msg').textContent = e.message; }
   };
