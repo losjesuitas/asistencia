@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistencia</title>
+<style>
+  :root{color-scheme:light dark}
+  body{font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:20px}
+  h1{font-size:2rem}
+  label{display:block;margin-top:14px;font-weight:600}
+  select,input,button{width:100%;box-sizing:border-box;font-size:1.15rem;padding:14px;margin-top:6px;border-radius:8px;border:1px solid #7a8a7d}
+  button{margin-top:20px;font-weight:700;background:#33443a;color:#fff;border:0}
+  button.ENTRADA{background:#1e7a3a;padding:26px}
+  button.SALIDA{background:#b3421b;padding:26px}
+  button:disabled{opacity:.5}
+  #msg{font-size:1.15rem;font-weight:600}
+</style>
+</head>
+<body>
+  <h1>Registro de asistencia</h1>
+  <label>Tu nombre<select id="nombre"><option value="">Cargando…</option></select></label>
+  <label>PIN<input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+  <div id="paso2" hidden><label><span id="etiqueta"></span><input id="texto" maxlength="150"></label></div>
+  <button id="btn">Continuar</button>
+  <p id="msg" role="status"></p>
+<script>
+  // PEGAR ACÁ la URL de tu Apps Script (termina en /exec)
+  const API = 'https://script.google.com/macros/s/AKfycbyad_tAXJOZ83mgdI5voeibnuaLqNrVYSlWZoG2VLBrWz_BN1NbmSVjB2mfDFG8a3uMXQ/exec';
+  const $ = id => document.getElementById(id);
+  let accion = null;
+
+  async function api(datos) {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify(datos) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j.res;
+  }
+  const ubicacion = () => new Promise((ok, mal) => navigator.geolocation.getCurrentPosition(
+    p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, precision: p.coords.accuracy }),
+    () => mal(new Error('Activá el GPS y permití el acceso a la ubicación.')),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
+
+  function reiniciar() {
+    accion = null; $('paso2').hidden = true; $('texto').value = '';
+    $('btn').className = ''; $('btn').textContent = 'Continuar'; $('btn').disabled = false;
+  }
+  $('nombre').onchange = $('pin').oninput = () => { reiniciar(); $('msg').textContent = ''; };
+
+  api({ op: 'nombres' }).then(lista =>
+    $('nombre').replaceChildren(new Option('Elegí tu nombre', ''), ...lista.map(n => new Option(n, n))))
+    .catch(() => $('msg').textContent = 'No se pudo cargar la lista. Revisá la conexión y recargá.');
+
+  $('btn').onclick = async () => {
+    const datos = { nombre: $('nombre').value, pin: $('pin').value };
+    if (!datos.nombre || datos.pin.length !== 4) { $('msg').textContent = 'Elegí tu nombre y escribí tu PIN.'; return; }
+    $('btn').disabled = true; $('msg').textContent = 'Un momento…';
+    try {
+      if (!accion) {
+        const r = await api({ op: 'consultar', ...datos });
+        accion = r.accion; $('paso2').hidden = accion !== 'SALIDA'; $('btn').disabled = false;
+        $('etiqueta').textContent = 'Observaciones (opcional)';
+        $('btn').className = accion; $('btn').textContent = 'Registrar ' + accion.toLowerCase();
+        $('msg').textContent = r.desde ? 'Entraste a las ' + r.desde : '';
+      } else {
+        $('msg').textContent = 'Verificando ubicación…';
+        const m = await api({ op: 'registrar', accion, texto: $('texto').value, ...datos, ...await ubicacion() });
+        reiniciar(); $('pin').value = ''; $('msg').textContent = '? ' + m;
+      }
+    } catch (e) { reiniciar(); $('msg').textContent = e.message; }
+  };
+</script>
+</body>
+</html>
