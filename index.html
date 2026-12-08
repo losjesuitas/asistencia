@@ -17,10 +17,13 @@
   #msg{font-size:1.15rem;font-weight:600}
 </style>
 </head>
-<body><center><img src="LOSJESUITAS2.jpg" alt="" border="0"></center>
+<body><CENTER><img src="LOSJESUITAS2.jpg" alt="" border="0"></CENTER>
   <h1>Registro de asistencia</h1>
   <label>Tu nombre<select id="nombre"><option value="">Cargando&#8230;</option></select></label>
   <label>PIN<input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+  <div id="pasoTipo" hidden><label>Tipo de jornada<select id="tipo">
+    <option value="">Eleg&#237;...</option><option>JORNADA LABORAL</option><option>SERENO</option>
+  </select></label></div>
   <div id="paso2" hidden><label><span id="etiqueta"></span><input id="texto" maxlength="150"></label></div>
   <button id="btn">Continuar</button>
   <p id="msg" role="status"></p>
@@ -42,7 +45,7 @@
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
 
   function reiniciar() {
-    accion = null; $('paso2').hidden = true; $('texto').value = '';
+    accion = null; $('paso2').hidden = true; $('pasoTipo').hidden = true; $('tipo').value = ''; $('texto').value = '';
     $('btn').className = ''; $('btn').textContent = 'Continuar'; $('btn').disabled = false;
   }
   $('nombre').onchange = $('pin').oninput = () => { reiniciar(); $('msg').textContent = ''; };
@@ -58,13 +61,17 @@
     try {
       if (!accion) {
         const r = await api({ op: 'consultar', ...datos });
-        accion = r.accion; $('paso2').hidden = accion !== 'SALIDA'; $('btn').disabled = false;
+        accion = r.accion; $('paso2').hidden = accion !== 'SALIDA';
+        $('pasoTipo').hidden = accion !== 'ENTRADA'; $('btn').disabled = false;
         $('etiqueta').textContent = 'Observaciones (opcional)';
         $('btn').className = accion; $('btn').textContent = 'Registrar ' + accion.toLowerCase();
         $('msg').textContent = r.desde ? 'Entraste a las ' + r.desde : '';
       } else {
+        if (accion === 'ENTRADA' && !$('tipo').value) {
+          $('btn').disabled = false; $('msg').textContent = 'Eleg\u00ed el tipo de jornada.'; return;
+        }
         $('msg').textContent = 'Verificando ubicaci\u00f3n\u2026';
-        const m = await api({ op: 'registrar', accion, texto: $('texto').value, ...datos, ...await ubicacion() });
+        const m = await api({ op: 'registrar', accion, tipo: $('tipo').value, texto: $('texto').value, ...datos, ...await ubicacion() });
         reiniciar(); $('pin').value = ''; $('msg').textContent = '\u2705 ' + m;
       }
     } catch (e) { reiniciar(); $('msg').textContent = e.message; }
