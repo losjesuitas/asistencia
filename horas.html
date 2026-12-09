@@ -8,7 +8,7 @@
   :root { color-scheme: light dark; --fondo:#f3f6f2; --texto:#17251b; --verde:#2f6b3f; --linea:#c5d1c6; }
   @media (prefers-color-scheme: dark) { :root { --fondo:#132017; --texto:#e8efe8; --verde:#4f9a64; --linea:#344a3a; } }
   body { margin:0 auto; max-width:480px; padding:20px; font-family:system-ui,sans-serif; background:var(--fondo); color:var(--texto); }
-  input, button { box-sizing:border-box; width:100%; font-size:1.1rem; padding:12px; margin-bottom:10px; border-radius:8px; border:1px solid var(--linea); }
+  input, select, button { box-sizing:border-box; width:100%; font-size:1.1rem; padding:12px; margin-bottom:10px; border-radius:8px; border:1px solid var(--linea); }
   button { background:var(--verde); color:#fff; border:0; }
   #total { font-size:2.4rem; font-weight:700; margin:4px 0 12px; }
   table { width:100%; border-collapse:collapse; font-size:.9rem; }
@@ -17,7 +17,7 @@
 </head>
 <body>
   <h1>Mis horas</h1>
-  <input id="usuario" placeholder="Número o nombre de empleado" autocomplete="off">
+  <select id="usuario" aria-label="Empleado"><option value="">Cargando empleados...</option></select>
   <input id="pin" type="password" inputmode="numeric" placeholder="PIN">
   <button id="ver">Ver mis horas</button>
   <p id="mensaje" role="status"></p>
@@ -27,20 +27,32 @@
     <div id="total"></div>
     <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>Fecha</th><th>Mañana</th><th>Tarde</th><th>Horas</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>MaÃ±ana</th><th>Tarde</th><th>Horas</th></tr></thead>
         <tbody id="filas"></tbody>
       </table>
     </div>
   </section>
-
+ 
 <script>
-// Pegá acá la misma URL /exec que usa tu index.html
+// PegÃ¡ acÃ¡ la misma URL /exec que usa tu index.html
 const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbyad_tAXJOZ83mgdI5voeibnuaLqNrVYSlWZoG2VLBrWz_BN1NbmSVjB2mfDFG8a3uMXQ/exec";
-
+ 
 const $ = id => document.getElementById(id);
 const hm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min"; };
 const turno = (e, s) => e || s ? (e || "?") + " a " + (s || "?") : "-";
-
+ 
+async function cargarEmpleados() {
+  try {
+    const r = await fetch(URL_SCRIPT, { method: "POST", body: JSON.stringify({ accion: "lista" }) });
+    const d = await r.json();
+    $("usuario").replaceChildren(new Option("SeleccionÃ¡ tu nombre", ""), ...d.nombres.map(n => new Option(n, n)));
+  } catch (err) {
+    $("usuario").replaceChildren(new Option("No se pudo cargar la lista", ""));
+    $("mensaje").textContent = "RevisÃ¡ la conexiÃ³n y recargÃ¡ la pÃ¡gina.";
+  }
+}
+cargarEmpleados();
+ 
 $("ver").onclick = async () => {
   $("resumen").hidden = true;
   $("mensaje").textContent = "Buscando...";
@@ -52,7 +64,7 @@ $("ver").onclick = async () => {
     });
     const d = await r.json();
     if (!d.ok) { $("mensaje").textContent = d.error || "No se pudo consultar."; return; }
-    $("mensaje").textContent = d.dias.length ? "" : "Todavía no hay registros en esta quincena.";
+    $("mensaje").textContent = d.dias.length ? "" : "TodavÃ­a no hay registros en esta quincena.";
     $("nombre").textContent = d.nombre;
     $("periodo").textContent = "Quincena del " + d.desde + " al " + d.hasta;
     $("total").textContent = hm(d.total);
@@ -65,7 +77,7 @@ $("ver").onclick = async () => {
     $("resumen").hidden = false;
     $("pin").value = "";
   } catch (err) {
-    $("mensaje").textContent = "No se pudo conectar. Revisá internet y la URL del script.";
+    $("mensaje").textContent = "No se pudo conectar. RevisÃ¡ internet y la URL del script.";
   } finally {
     $("ver").disabled = false;
   }
@@ -73,3 +85,4 @@ $("ver").onclick = async () => {
 </script>
 </body>
 </html>
+ 
