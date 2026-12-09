@@ -16,9 +16,10 @@
 </style>
 </head>
 <body><CENTER><img src="LOSJESUITAS2.jpg" alt="" border="0"></CENTER>
+  <div style="text-align:center"><img src="LOSJESUITAS2.jpg" alt="" style="max-width:100%"></div>
   <h1>Mis horas</h1>
   <select id="usuario" aria-label="Empleado"><option value="">Cargando empleados...</option></select>
-  <input id="pin" type="password" inputmode="numeric" placeholder="PIN">
+  <input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN">
   <button id="ver">Ver mis horas</button>
   <p id="mensaje" role="status"></p>
   <section id="resumen" hidden>
@@ -32,27 +33,28 @@
       </table>
     </div>
   </section>
- 
+
 <script>
-// Pegá acá la misma URL /exec que usa tu index.html
+// La misma URL que usa index.html
 const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbyad_tAXJOZ83mgdI5voeibnuaLqNrVYSlWZoG2VLBrWz_BN1NbmSVjB2mfDFG8a3uMXQ/exec";
- 
+
 const $ = id => document.getElementById(id);
 const hm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min"; };
 const turno = (e, s) => e || s ? (e || "?") + " a " + (s || "?") : "-";
- 
+
 async function cargarEmpleados() {
   try {
-    const r = await fetch(URL_SCRIPT, { method: "POST", body: JSON.stringify({ accion: "lista" }) });
+    const r = await fetch(URL_SCRIPT, { method: "POST", body: JSON.stringify({ op: "nombres" }) });
     const d = await r.json();
-    $("usuario").replaceChildren(new Option("Seleccioná tu nombre", ""), ...d.nombres.map(n => new Option(n, n)));
+    if (!d.ok) throw new Error(d.error);
+    $("usuario").replaceChildren(new Option("Seleccioná tu nombre", ""), ...d.res.map(n => new Option(n, n)));
   } catch (err) {
     $("usuario").replaceChildren(new Option("No se pudo cargar la lista", ""));
     $("mensaje").textContent = "Revisá la conexión y recargá la página.";
   }
 }
 cargarEmpleados();
- 
+
 $("ver").onclick = async () => {
   $("resumen").hidden = true;
   $("mensaje").textContent = "Buscando...";
@@ -60,10 +62,11 @@ $("ver").onclick = async () => {
   try {
     const r = await fetch(URL_SCRIPT, {
       method: "POST",
-      body: JSON.stringify({ accion: "horas", usuario: $("usuario").value, pin: $("pin").value })
+      body: JSON.stringify({ op: "horas", nombre: $("usuario").value, pin: $("pin").value })
     });
-    const d = await r.json();
-    if (!d.ok) { $("mensaje").textContent = d.error || "No se pudo consultar."; return; }
+    const j = await r.json();
+    if (!j.ok) { $("mensaje").textContent = j.error || "No se pudo consultar."; return; }
+    const d = j.res;
     $("mensaje").textContent = d.dias.length ? "" : "Todavía no hay registros en esta quincena.";
     $("nombre").textContent = d.nombre;
     $("periodo").textContent = "Quincena del " + d.desde + " al " + d.hasta;
