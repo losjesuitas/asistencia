@@ -24,12 +24,13 @@
   <div id="pasoTipo" hidden><label>Tipo de jornada<select id="tipo">
     <option value="">Eleg&#237;...</option><option>JORNADA LABORAL</option><option>SERENO</option>
   </select></label></div>
+  <div id="pasoSalida" hidden><label>Hora de salida<input id="salida" type="time"></label></div>
   <div id="paso2" hidden><label><span id="etiqueta"></span><input id="texto" maxlength="150"></label></div>
   <button id="btn">Continuar</button>
   <p id="msg" role="status"></p>
 <script>
   // PEGAR AC\u00c1 la URL de tu Apps Script (termina en /exec)
-  const API = 'https://script.google.com/macros/s/AKfycbyad_tAXJOZ83mgdI5voeibnuaLqNrVYSlWZoG2VLBrWz_BN1NbmSVjB2mfDFG8a3uMXQ/exec';
+  const API = 'PEGAR_URL_AQUI';
   const $ = id => document.getElementById(id);
   let accion = null;
 
@@ -45,7 +46,7 @@
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
 
   function reiniciar() {
-    accion = null; $('paso2').hidden = true; $('pasoTipo').hidden = true; $('tipo').value = ''; $('texto').value = '';
+    accion = null; $('paso2').hidden = true; $('pasoTipo').hidden = true; $('pasoSalida').hidden = true; $('tipo').value = ''; $('salida').value = ''; $('texto').value = '';
     $('btn').className = ''; $('btn').textContent = 'Continuar'; $('btn').disabled = false;
   }
   $('nombre').onchange = $('pin').oninput = () => { reiniciar(); $('msg').textContent = ''; };
@@ -65,14 +66,23 @@
         $('pasoTipo').hidden = accion !== 'ENTRADA'; $('btn').disabled = false;
         $('etiqueta').textContent = 'Observaciones (opcional)';
         $('btn').className = accion; $('btn').textContent = 'Registrar ' + accion.toLowerCase();
-        $('msg').textContent = r.desde ? 'Entraste a las ' + r.desde : '';
+        $('pasoSalida').hidden = accion !== 'PENDIENTE';
+        if (accion === 'PENDIENTE') {
+          $('btn').className = 'SALIDA'; $('btn').textContent = 'Guardar salida';
+          $('msg').textContent = 'Te falt\u00f3 registrar la salida del ' + r.fecha + ' (entraste a las ' + r.desde + '). Indic\u00e1 a qu\u00e9 hora saliste.';
+        } else $('msg').textContent = r.desde ? 'Entraste a las ' + r.desde : '';
       } else {
         if (accion === 'ENTRADA' && !$('tipo').value) {
           $('btn').disabled = false; $('msg').textContent = 'Eleg\u00ed el tipo de jornada.'; return;
         }
+        if (accion === 'PENDIENTE' && !$('salida').value) {
+          $('btn').disabled = false; $('msg').textContent = 'Indic\u00e1 la hora de salida.'; return;
+        }
         $('msg').textContent = 'Verificando ubicaci\u00f3n\u2026';
-        const m = await api({ op: 'registrar', accion, tipo: $('tipo').value, texto: $('texto').value, ...datos, ...await ubicacion() });
-        reiniciar(); $('pin').value = ''; $('msg').textContent = '\u2705 ' + m;
+        const m = await api({ op: 'registrar', accion, tipo: $('tipo').value, salida: $('salida').value, texto: $('texto').value, ...datos, ...await ubicacion() });
+        const pendiente = accion === 'PENDIENTE';
+        reiniciar(); if (!pendiente) $('pin').value = '';
+        $('msg').textContent = '\u2705 ' + m + (pendiente ? ' Toc\u00e1 Continuar.' : '');
       }
     } catch (e) { reiniciar(); $('msg').textContent = e.message; }
   };
