@@ -20,10 +20,6 @@
   <h1>Mis horas</h1>
   <select id="usuario" aria-label="Empleado"><option value="">Cargando empleados...</option></select>
   <input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN">
-  <select id="quincena" aria-label="Quincena">
-    <option value="actual">Quincena actual</option>
-    <option value="anterior">Quincena anterior</option>
-  </select>
   <button id="ver">Ver mis horas</button>
   <p id="mensaje" role="status"></p>
   <section id="resumen" hidden>
@@ -40,16 +36,11 @@
 
 <script>
 // La misma URL que usa index.html
-  
 const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbyad_tAXJOZ83mgdI5voeibnuaLqNrVYSlWZoG2VLBrWz_BN1NbmSVjB2mfDFG8a3uMXQ/exec";
 
 const $ = id => document.getElementById(id);
 const hm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min"; };
 const turno = (e, s) => e || s ? (e || "?") + " a " + (s || "?") : "-";
-
-// Credenciales de la consulta en curso. Solo viven en memoria mientras la página está abierta,
-// para poder cambiar de quincena sin volver a escribir el PIN.
-let sesion = null;
 
 async function cargarEmpleados() {
   try {
@@ -64,27 +55,21 @@ async function cargarEmpleados() {
 }
 cargarEmpleados();
 
-async function consultar(nombre, pin) {
+$("ver").onclick = async () => {
   $("resumen").hidden = true;
   $("mensaje").textContent = "Buscando...";
   $("ver").disabled = true;
-  $("quincena").disabled = true;
   try {
     const r = await fetch(URL_SCRIPT, {
       method: "POST",
-      body: JSON.stringify({ op: "horas", nombre: nombre, pin: pin, quincena: $("quincena").value })
+      body: JSON.stringify({ op: "horas", nombre: $("usuario").value, pin: $("pin").value })
     });
     const j = await r.json();
-    if (!j.ok) {
-      sesion = null;
-      $("mensaje").textContent = j.error || "No se pudo consultar.";
-      return;
-    }
-    sesion = { nombre: nombre, pin: pin };
+    if (!j.ok) { $("mensaje").textContent = j.error || "No se pudo consultar."; return; }
     const d = j.res;
-    $("mensaje").textContent = d.dias.length ? "" : "No hay registros en esta quincena.";
+    $("mensaje").textContent = d.dias.length ? "" : "Todavía no hay registros en esta quincena.";
     $("nombre").textContent = d.nombre;
-    $("periodo").textContent = "Quincena del " + d.desde + " al " + d.hasta + (d.anio ? "/" + d.anio : "");
+    $("periodo").textContent = "Quincena del " + d.desde + " al " + d.hasta;
     $("total").textContent = hm(d.total);
     $("filas").replaceChildren(...d.dias.map(x => {
       const tr = document.createElement("tr");
@@ -98,17 +83,8 @@ async function consultar(nombre, pin) {
     $("mensaje").textContent = "No se pudo conectar. Revisá internet y la URL del script.";
   } finally {
     $("ver").disabled = false;
-    $("quincena").disabled = false;
   }
-}
-
-$("ver").onclick = () => consultar($("usuario").value, $("pin").value);
-
-// Si ya consultó, al cambiar de quincena se vuelve a pedir sin pedir el PIN otra vez
-$("quincena").onchange = () => { if (sesion) consultar(sesion.nombre, sesion.pin); };
-
-// Si cambia de empleado, se descarta la sesión anterior
-$("usuario").onchange = () => { sesion = null; $("resumen").hidden = true; };
+};
 </script>
 </body>
 </html>
